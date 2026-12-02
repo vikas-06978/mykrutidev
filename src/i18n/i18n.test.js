@@ -21,7 +21,7 @@ import {
 } from './index.js';
 import { checkValue } from './check.js';
 import { localizeDocMessage, localizeSummary, TOO_LARGE_EN, ONLY_TYPES_EN } from './docMessages.js';
-import { PAGES, getPage, isIndexable, routeOf, SITE } from '../lib/routes.js';
+import { PAGES, getPage, isIndexable, isLive, routeOf, SITE } from '../lib/routes.js';
 import { FONTS, boxLabel } from '../lib/fontMaps.js';
 import { scriptOfPage, devaLangOfPage } from '../lib/scripts.js';
 import { LEVELS } from '../lib/lessons.js';
@@ -532,6 +532,48 @@ describe('paths', () => {
     assert.equal(markNoTranslate('<a title="Mangal">x</a>'), '<a title="Mangal">x</a>');
     // Nothing inside <code> is wrapped again.
     assert.equal(markNoTranslate('<code>.docx</code>'), '<code translate="no">.docx</code>');
+  });
+});
+
+describe('a page marked Beta says what Beta means', () => {
+  // The badge on its own reads as "unfinished". Every page that carries it also
+  // carries one line under the heading saying what the font covers, and a FAQ
+  // entry saying what has and has not been checked. A page with the badge and
+  // no line would look abandoned rather than honest.
+  const beta = PAGES.filter((p) => isLive(p) && p.beta);
+
+  test('there are beta pages to check', () => {
+    assert.ok(beta.length > 10, `${beta.length} live beta pages`);
+  });
+
+  test('each one has its note, in every language', () => {
+    for (const lang of LOCALES) {
+      for (const p of beta) {
+        const note = DICTS[lang].pages[p.path]?.betaNote;
+        assert.ok(note && note.trim(), `${lang} ${p.path}: no betaNote under the Beta badge`);
+      }
+    }
+  });
+
+  test('each one answers "why does it say Beta?" in its FAQ, in every language', () => {
+    // Asked with that language's own badge word, so a translated badge and the
+    // question that explains it can never drift apart.
+    for (const lang of LOCALES) {
+      const word = DICTS[lang].page.beta;
+      for (const p of beta) {
+        const faq = DICTS[lang].pages[p.path]?.faq ?? [];
+        assert.ok(
+          faq.some((f) => f.q.includes(word)),
+          `${lang} ${p.path}: no FAQ entry asking about "${word}"`,
+        );
+      }
+    }
+  });
+
+  test('a page without the badge does not carry a beta note', () => {
+    for (const p of PAGES.filter((x) => isLive(x) && !x.beta)) {
+      assert.ok(!DICTS.en.pages[p.path]?.betaNote, `${p.path}: betaNote without a Beta badge`);
+    }
   });
 });
 
